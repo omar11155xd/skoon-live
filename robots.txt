@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Disallow: /*?sabaq=
+Disallow: /*?tahadi=
+Disallow: /*?wave=
+Disallow: /*?price=
+
+Sitemap: https://ab5as.pages.dev/sitemap.xml
