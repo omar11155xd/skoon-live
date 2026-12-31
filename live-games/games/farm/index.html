@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<script src="../../js/agp-ios-care.js"></script>
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>المزرعة — ألعاب أيمن</title>
+<link rel="icon" href="../../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@500;600;700&family=Rubik:wght@800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../robo-cleaner/robo-settings.css">
+<link rel="stylesheet" href="farm-screen.css">
+<script src="../../js/agp-gfx.js"></script>
+<!-- إعدادات «المزرعة» بنفس شاشة روبوت التنظيف (بطلب صاحب المنصة). القيم بـ farm-settings.js، وتنحفظ بـ localStorage 'farm-settings'. -->
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #07060b; color: #f4f2f8; font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; direction: rtl; }
+  [hidden] { display: none !important; }
+  .bg { position: fixed; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(9,11,7,.55), rgba(9,11,7,.9) 70%), url(levels/4.webp) center/cover; }
+  /* ملء الشاشة: المحتوى يمتد على العرض كامل، والقياسات من حجم الشاشة */
+  :root { --hh: clamp(68px, 10vmin, 96px); --mx: clamp(14px, 2.6vw, 56px); }
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 50; height: calc(var(--hh) + env(safe-area-inset-top, 0px)); display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; padding: env(safe-area-inset-top, 0px) var(--mx) 0; background: rgba(9,7,12,.94); border-bottom: 1px solid rgba(var(--rs-rgb),.22); }
+  header .side-r { display: flex; justify-content: flex-start; } header .side-l { display: flex; justify-content: flex-end; }
+  .hbt { height: clamp(44px, 6.6vmin, 56px); min-width: clamp(44px, 6.6vmin, 56px); padding: 0 clamp(12px, 2vmin, 20px); border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; gap: 9px; font: 700 clamp(14px, 2.2vmin, 18px) "IBM Plex Sans Arabic"; white-space: nowrap; cursor: pointer; transition: background .2s, border-color .2s; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.07); color: #f4f2f8; }
+  .hbt:hover { border-color: var(--agp-accent); color: var(--rs-light); } .hbt:focus-visible { outline: 3px solid var(--agp-accent); outline-offset: 2px; } .hbt svg { width: 22px; height: 22px; } .hbt .i1, .hbt.on .i0 { display: none; } .hbt.on .i1 { display: inline; }
+  #exit { border-color: rgba(248,113,113,.45); color: #fecaca; }
+  header img { display: block; height: calc(var(--hh) - 16px); width: auto; }
+  body.full.apple .side-l { padding-left: 44px; }
+  main { position: fixed; top: calc(var(--hh) + env(safe-area-inset-top, 0px)); left: 0; right: 0; bottom: 0; }
+  .wrap { height: 100%; padding: 0; display: flex; flex-direction: column; }
+  #page { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; padding: 0 var(--mx) 24px; }
+  #page::-webkit-scrollbar { display: none; }
+  .hero { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 20px; padding: clamp(10px, 2.2vmin, 22px) var(--mx); }
+  .hero h1 { margin: 0; font: 700 clamp(28px, 5.4vmin, 56px)/1.15 "IBM Plex Sans Arabic"; color: var(--rs-light); }
+  .chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .chip { display: flex; align-items: center; gap: 8px; height: clamp(34px, 4.8vmin, 42px); padding: 0 16px; border-radius: 999px; font: 600 clamp(13px, 1.9vmin, 16px) "IBM Plex Sans Arabic"; background: rgba(9,7,12,.7); border: 1px solid rgba(255,255,255,.16); color: #d6d1e0; }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .chip.on { color: #34d399; border-color: rgba(52,211,153,.45); }
+  #foot { flex-shrink: 0; padding: 12px var(--mx) calc(14px + env(safe-area-inset-bottom, 0px)); background: rgba(9,7,12,.9); border-top: 1px solid rgba(255,255,255,.09); }
+  .rs-pagefoot { flex-direction: row; justify-content: center; position: relative; }
+  .rs-pagefoot .rs-btn.main { max-width: min(560px, 62vw); height: clamp(54px, 7.6vmin, 68px); font-size: clamp(18px, 2.7vmin, 24px); }
+  .rs-pagefoot .rs-btn.ghost { position: absolute; right: 0; top: 50%; transform: translateY(-50%); font-size: clamp(13px, 1.9vmin, 16px); color: #c9c4d4; min-height: 44px; }
+  /* عناصر أكبر من النافذة اللي داخل اللعبة */
+  .rs-page .rs-grid { gap: clamp(12px, 1.6vw, 24px); grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); }
+  .rs-page .rs-sec { background: rgba(16,13,20,.88); }
+  .rs-page .rs-sec h3 { font-size: clamp(17px, 2.5vmin, 22px); } .rs-page .rs-label > b, .rs-page .rs-label div b { font-size: clamp(15px, 2.15vmin, 19px); } .rs-page .rs-label small { font-size: clamp(13px, 1.75vmin, 15px); color: #aaa5b8; }
+  .rs-page .rs-row { min-height: clamp(56px, 7.6vmin, 70px); } .rs-page .rs-pill { height: 42px; padding: 0 16px; font-size: clamp(14px, 1.9vmin, 16px); } .rs-page .rs-num { height: 46px; width: 128px; font-size: 18px; } .rs-page .rs-icon { width: 42px; height: 42px; } .rs-page .rs-chip { min-height: 38px; padding: 5px 14px; font-size: 15px; } .rs-page .rs-gi { width: 46px; height: 46px; }
+  .rs-page .rs-toggle { width: 60px; height: 34px; } .rs-page .rs-toggle span::after { width: 28px; height: 28px; } .rs-page .rs-toggle input:checked + span::after { transform: translateX(26px); }
+  .rs-page .rs-map-tx b { font-size: clamp(14px, 2vmin, 18px); } .rs-page .rs-map-tx small { font-size: clamp(12px, 1.6vmin, 14px); color: #aaa5b8; }
+  /* جولة محفوظة (تحديث الصفحة/انقطاع): زر يكمّلها */
+  #resume { min-height: 46px; padding: 6px 22px; border-radius: 999px; cursor: pointer; font: 700 clamp(14px, 2.1vmin, 18px) "IBM Plex Sans Arabic"; color: #1c1405; border: 0; background: linear-gradient(135deg, var(--agp-accent), var(--acc2)); }
+  .again { display: flex; gap: 10px; flex-wrap: wrap; } #fresh { min-height: 46px; padding: 6px 22px; border-radius: 999px; cursor: pointer; font: 700 clamp(14px, 2.1vmin, 18px) "IBM Plex Sans Arabic"; color: #f4f2f8; background: rgba(9,7,12,.7); border: 1px solid rgba(255,255,255,.3); } #fresh:hover { border-color: var(--agp-accent); }
+  #resume:hover { filter: brightness(1.08); }
+  @media (max-width: 640px) { #exit span { display: none; } .rs-pagefoot { flex-direction: column; gap: 2px; } .rs-pagefoot .rs-btn.main { max-width: none; } .rs-pagefoot .rs-btn.ghost { position: static; transform: none; min-height: 34px; } #foot { padding-top: 10px; padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px)); } }
+  /* جوال بالعرض: الترويسة والزر أنحف عشان تبان الخيارات */
+  @media (max-height: 520px) { :root { --hh: 52px; } .hbt { height: 40px; min-width: 40px; } .hero { padding-block: 6px; } .hero h1 { font-size: 24px; } .chip { height: 30px; } #foot { padding-block: 7px; } .rs-pagefoot .rs-btn.main { height: 44px; font-size: 17px; } }
+</style>
+</head>
+<body class="fs">
+<div class="bg"></div>
+<header>
+  <div class="side-r"><button id="exit" class="hbt" type="button" aria-label="رجوع لمكتبة الألعاب"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg><span>رجوع للمكتبة</span></button></div>
+  <img src="logo-full.webp" alt="ألعاب أيمن">
+  <div class="side-l"><button id="full" class="hbt" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="i0" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="i1" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg></button></div>
+</header>
+<main>
+  <div class="wrap">
+    <div class="hero">
+      <h1>المزرعة</h1>
+      <div class="chips"><span class="chip" id="live"><i></i><span>بدون بث</span></span><span class="chip" id="gfxChip"></span></div>
+      <div class="again"><button id="resume" type="button" hidden></button><button id="fresh" type="button" hidden>ابدأ من جديد</button></div>
+    </div>
+    <div id="page" class="rs-page"></div>
+    <div id="foot"></div>
+  </div>
+</main>
+<script src="../../auth/auth-client.js"></script>
+<script src="../../js/agp-remote-control.js"></script>
+<script src="../../js/agp-auto-connect.js"></script>
+<script src="../../auth/game-access-guard.js"></script>
+<script type="module">
+import { mountFarmSettings } from './farm-screen.js';
+import { LEVEL_NAMES, progress, liveUser, savedRun, save } from './farm-settings.js';
+import { runTour } from '../robo-cleaner/robo-tour.js';
+import { mountFull } from './farm-full.js';
+const $ = (i) => document.getElementById(i), G = window.AGPGfx;
+const gfxChip = (q) => { const o = G && G.OPTIONS.find(x => x[0] === q); $('gfxChip').textContent = 'الرسومات: ' + (q === 'auto' || !o ? 'حسب قوة جهازك' : o[1]); };
+const scr = mountFarmSettings({ page: $('page'), foot: $('foot'), onChange: (v) => gfxChip(v.quality), onStart: () => { location.href = 'game.html?new=1'; } });
+gfxChip(scr.cfg.quality); mountFull($('full'));
+const liveChip = () => { let s = null; try { s = JSON.parse(localStorage.getItem('agp:agp-stream-connection') || 'null'); } catch (e) {} const on = !!(s && s.username); $('live').classList.toggle('on', on); $('live').lastChild.textContent = on ? 'البث: @' + s.username : 'بدون بث'; };
+liveChip(); addEventListener('storage', (e) => { if (e.key === 'agp:agp-stream-connection') liveChip(); }); addEventListener('agp:stream-connected', liveChip);
+// تغيّر البث (اتصل أو انقطع) والصفحة مفتوحة: التقدّم والمراحل المفتوحة تتبدّل معه
+const mode = liveUser(); setInterval(() => { if (liveUser() !== mode) location.reload(); }, 1000);
+// لعبة وقفت بالنص (تحديث أو انقطاع): زر يكمّلها من نفس المرحلة. ومع البث: يكمّل من آخر مرحلة وصلها بآخر بث، أو يبدأ من جديد
+const saved = savedRun(mode), at = progress(mode).at, go = (n) => { scr.cfg.startLevel = n; save(scr.cfg); location.href = 'game.html?new=1'; };
+if (saved || (mode && at > 1)) {
+  const n = saved ? saved.i + 1 : at; $('resume').hidden = false; $('resume').textContent = (mode ? 'كمّل من آخر بث: المرحلة ' : 'كمّل اللعبة المحفوظة: المرحلة ') + n + ' (' + LEVEL_NAMES[n - 1] + ')'; $('resume').onclick = () => { if (saved) location.href = 'game.html'; else go(n); };
+  if (mode) { $('fresh').hidden = false; $('fresh').onclick = () => go(1); }
+}
+addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); });   // زر الرجوع بالمتصفح: التقدّم يتحدّث
+$('exit').onclick = () => { location.href = '../../games.html'; };
+// شرح أول مرة لكل قسم
+const sec = (n) => () => document.querySelectorAll('#page .rs-sec')[n];
+setTimeout(() => runTour('farm-tour-settings', [
+  { el: '#live', title: 'حالة البث', text: 'هنا يبان إذا حسابك مربوط ببث. تقدّم البث لحاله واللعب بدون بث لحاله، وما ينتقل واحد للثاني.' },
+  { el: '#resume', title: 'لعبة محفوظة', text: 'عندك لعبة ما خلصت، هذا الزر يكمّلها من حيث وقفت.' },
+  { el: sec(0), title: 'المراحل', text: 'كل مرحلة تنفتح لما تفوز باللي قبلها. تقدّمك محفوظ، ومتى ما رجعت تكمّل من بداية المرحلة اللي واصل لها.' },
+  { el: sec(1), title: 'المراحل واللعب', text: 'الرقم اللي يبدأ منه العدّاد، ومدة كل مرحلة، والمهلة قبل الفوز.' },
+  { el: sec(2), title: 'تفاعلات البث', text: 'المتابعة والتكبيس والشير وباقي الهدايا: شغّلها أو وقّفها، واختر تساعد أو تخرّب، وبكم.' },
+  { el: sec(3), title: 'المخرّبين', text: 'الهدايا اللي تزيد عليك الشغل. عدّل كميتها، انقلها للمساعدين بزر ⇄، أو أضف هدية جديدة.' },
+  { el: sec(4), title: 'المساعدين', text: 'الهدايا اللي تشتغل معك. زر «الكل» يخلي الهدية تخلّص المرحلة كاملة.' },
+  { el: sec(5), title: 'الرسومات والصوت', text: 'خلّ الرسومات على تلقائي لو مو متأكد، وتحكّم بالمؤثرات الصوتية من هنا.' },
+  { el: '#rsGo', title: 'ابدأ اللعب', text: 'إذا خلصت اضغط هنا. كل تعديل ينحفظ للمرة الجاية.' },
+]), 700);
+</script>
+</body>
+</html>

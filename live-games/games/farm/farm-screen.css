@@ -1,0 +1,7 @@
+/* المزرعة — ألوان شاشة الإعدادات (التنسيق نفسه من games/robo-cleaner/robo-settings.css) */
+.rs, .rs-page, .rs-pagefoot, .rt, body.fs { --agp-accent: #ffc83d; --acc2: #f0a128; --rs-rgb: 255,200,61; --rs-light: #ffe3a0; --rs-num: #fff2d0; }
+.rs-card { font-family: "IBM Plex Sans Arabic", system-ui, sans-serif; }
+/* المراحل الست صف واحد، أو صفين متساويين بالشاشات الأصغر */
+.rs-page .rs-maps { grid-template-columns: repeat(6, 1fr); }
+@media (max-width: 1000px) { .rs-page .rs-maps { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 640px) { .rs-page .rs-maps { grid-template-columns: 1fr 1fr; } }
