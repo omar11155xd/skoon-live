@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: skoon-live
+    runtime: node
+    plan: starter
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: ADMIN_USER
+        value: keyo.27
+      - key: ADMIN_PASS
+        sync: false
