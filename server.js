@@ -40,6 +40,7 @@ tryMountRoute('/api/admin', 'routes/adminRoutes.js');
 tryMountRoute('/api/redeem', 'routes/redeemRoutes.js');
 tryMountRoute('/api/streamer', 'routes/streamerRoutes.js');
 tryMountRoute('/api/integrations', 'routes/integrationsRoutes.js');
+tryMountRoute('/api/site-settings', 'routes/siteSettingsRoutes.js');
 tryMountRoute('/overlay', 'routes/overlayRoutes.js');
 
 // مساعد لاختيار أول ملف موجود
@@ -86,19 +87,19 @@ app.get(['/frames', '/frames.html'], (req, res) => {
 
 app.get(
   [
-    '/design-frame',
-    '/design-frame/',
     '/design-ur-frame',
     '/design-ur-frame/',
+    '/design-frame',
+    '/design-frame/',
     '/desing-ur-frame',
     '/desing-ur-frame/'
   ],
   (req, res) => {
     return sendFirstExisting(res, [
-      path.join(__dirname, 'design-frame', 'index.html'),
-      path.join(__dirname, 'design-frame', 'design-frame.html'),
       path.join(__dirname, 'design-ur-frame', 'index.html'),
       path.join(__dirname, 'design-ur-frame', 'design-frame.html'),
+      path.join(__dirname, 'design-frame', 'index.html'),
+      path.join(__dirname, 'design-frame', 'design-frame.html'),
       path.join(__dirname, 'desing-ur-frame', 'index.html'),
       path.join(__dirname, 'frame-shop', 'design-frame.html'),
       path.join(__dirname, 'public', 'design-frame.html'),
@@ -214,7 +215,7 @@ if (fs.existsSync(publicDir)) {
 app.use(express.static(__dirname, { index: false }));
 
 // احتياط للروابط النسبية داخل المجلدات الفرعية (بدون كسر '/')
-for (const dir of ['home-main', 'live-games', 'frame-shop', 'redeem', 'design-frame', 'design-ur-frame']) {
+for (const dir of ['home-main', 'live-games', 'frame-shop', 'redeem', 'design-ur-frame', 'design-frame']) {
   const fullDir = path.join(__dirname, dir);
   if (fs.existsSync(fullDir)) {
     app.use(express.static(fullDir, { index: false }));
