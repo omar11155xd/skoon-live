@@ -117,6 +117,40 @@ if (fs.existsSync(homeMainDir)) {
   app.use(express.static(homeMainDir, { index: false }));
 }
 
+// حل احتياطي للصور والشعارات المفقودة عبر المجلدات المعروفة (مع منع Path Traversal)
+function findAssetByName(rawName) {
+  const fileName = path.basename(rawName || '');
+  if (!fileName || fileName !== rawName) return null;
+
+  const searchDirs = [
+    path.join(__dirname, 'assets-site'),
+    path.join(__dirname, 'home-main'),
+    path.join(__dirname, 'home-main', 'assets'),
+    path.join(__dirname, 'home-main', 'assets-site'),
+    path.join(__dirname, 'public'),
+    path.join(__dirname, 'public', 'assets'),
+    path.join(__dirname, 'redeem'),
+    path.join(__dirname, 'redeem', 'assets-site')
+  ];
+
+  for (const dir of searchDirs) {
+    const candidate = path.join(dir, fileName);
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+app.get(/^\/(assets|assets-site|images|img)?\/?([^/]+\.(png|jpg|jpeg|webp|svg|ico|woff2?))$/i, (req, res, next) => {
+  const fileName = req.params[1];
+  const found = findAssetByName(fileName);
+  if (found) {
+    return res.sendFile(found);
+  }
+  return next();
+});
+
 // الصفحة الرئيسية
 app.get('/', (req, res) => {
   return sendFirstExisting(
