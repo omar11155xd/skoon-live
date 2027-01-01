@@ -50,6 +50,47 @@ function sendFirstExisting(res, candidates, notFoundMsg = 'الصفحة غير �
 }
 
 // مسارات صفحات صريحة (تمنع 404 على الروابط المباشرة)
+app.get(['/games', '/games/', '/games.html'], (req, res) => {
+  return sendFirstExisting(res, [
+    path.join(__dirname, 'live-games', 'games.html'),
+    path.join(__dirname, 'live-games', 'index.html'),
+    path.join(__dirname, 'public', 'games.html'),
+    path.join(__dirname, 'games.html')
+  ]);
+});
+
+app.get(['/discord-games', '/discord-games.html'], (req, res) => {
+  return sendFirstExisting(res, [
+    path.join(__dirname, 'live-games', 'discord-games.html'),
+    path.join(__dirname, 'public', 'discord-games.html'),
+    path.join(__dirname, 'discord-games.html')
+  ]);
+});
+
+app.get(['/challenge', '/challenge.html'], (req, res) => {
+  return sendFirstExisting(res, [
+    path.join(__dirname, 'live-games', 'challenge.html'),
+    path.join(__dirname, 'public', 'challenge.html'),
+    path.join(__dirname, 'challenge.html')
+  ]);
+});
+
+app.get(['/frames', '/frames.html'], (req, res) => {
+  return sendFirstExisting(res, [
+    path.join(__dirname, 'frame-shop', 'frames.html'),
+    path.join(__dirname, 'frame-shop', 'index.html'),
+    path.join(__dirname, 'public', 'frames.html'),
+    path.join(__dirname, 'frames.html')
+  ]);
+});
+
+app.get(['/pricing', '/pricing.html'], (req, res) => {
+  return sendFirstExisting(res, [
+    path.join(__dirname, 'public', 'pricing.html'),
+    path.join(__dirname, 'pricing.html')
+  ]);
+});
+
 app.get(['/redeem', '/redeem/', '/redeem.html'], (req, res) => {
   return sendFirstExisting(res, [
     path.join(__dirname, 'redeem', 'redeem.html'),
