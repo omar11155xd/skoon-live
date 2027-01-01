@@ -82,6 +82,19 @@ app.use('/desing-ur-frame', (req, res, next) => {
   return res.redirect(301, '/design-ur-frame' + req.url);
 });
 
+// ربط /assets بالمجلدات المحتملة (قبل static العام وقبل 404)
+const assetMountDirs = [
+  path.join(__dirname, 'assets'),
+  path.join(__dirname, 'assets-site'),
+  path.join(__dirname, 'public', 'assets'),
+  path.join(__dirname, 'home-main', 'assets')
+];
+for (const dir of assetMountDirs) {
+  if (fs.existsSync(dir)) {
+    app.use('/assets', express.static(dir));
+  }
+}
+
 // خدمة الملفات الثابتة للمجلدات الفرعية
 const rootStaticDirs = [
   'home-main',
@@ -117,33 +130,46 @@ if (fs.existsSync(homeMainDir)) {
   app.use(express.static(homeMainDir, { index: false }));
 }
 
-// حل احتياطي للصور والشعارات المفقودة عبر المجلدات المعروفة (مع منع Path Traversal)
-function findAssetByName(rawName) {
-  const fileName = path.basename(rawName || '');
-  if (!fileName || fileName !== rawName) return null;
+// بحث تكراري محدود (مع منع Path Traversal)
+function findFileRecursive(baseDir, targetName, depth = 0, maxDepth = 3) {
+  if (depth > maxDepth || !fs.existsSync(baseDir)) return null;
 
-  const searchDirs = [
-    path.join(__dirname, 'assets-site'),
-    path.join(__dirname, 'home-main'),
-    path.join(__dirname, 'home-main', 'assets'),
-    path.join(__dirname, 'home-main', 'assets-site'),
-    path.join(__dirname, 'public'),
-    path.join(__dirname, 'public', 'assets'),
-    path.join(__dirname, 'redeem'),
-    path.join(__dirname, 'redeem', 'assets-site')
-  ];
-
-  for (const dir of searchDirs) {
-    const candidate = path.join(dir, fileName);
-    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
-      return candidate;
+  const entries = fs.readdirSync(baseDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.name === 'node_modules' || entry.name === '.git') continue;
+    const fullPath = path.join(baseDir, entry.name);
+    if (entry.isFile() && entry.name === targetName) {
+      return fullPath;
+    }
+    if (entry.isDirectory()) {
+      const found = findFileRecursive(fullPath, targetName, depth + 1, maxDepth);
+      if (found) return found;
     }
   }
   return null;
 }
 
-app.get(/^\/(assets|assets-site|images|img)?\/?([^/]+\.(png|jpg|jpeg|webp|svg|ico|woff2?))$/i, (req, res, next) => {
-  const fileName = req.params[1];
+function findAssetByName(rawName) {
+  const fileName = path.basename(rawName || '');
+  if (!fileName || fileName !== rawName) return null;
+
+  const searchDirs = [
+    path.join(__dirname, 'assets'),
+    path.join(__dirname, 'assets-site'),
+    path.join(__dirname, 'home-main'),
+    path.join(__dirname, 'public'),
+    path.join(__dirname, 'redeem')
+  ];
+
+  for (const dir of searchDirs) {
+    const found = findFileRecursive(dir, fileName);
+    if (found) return found;
+  }
+  return null;
+}
+
+app.get(/^\/.+\.(png|jpe?g|webp|svg|ico|woff2?)$/i, (req, res, next) => {
+  const fileName = path.basename(req.path);
   const found = findAssetByName(fileName);
   if (found) {
     return res.sendFile(found);
@@ -156,9 +182,9 @@ app.get('/', (req, res) => {
   return sendFirstExisting(
     res,
     [
+      path.join(__dirname, 'index.html'),
       path.join(__dirname, 'home-main', 'index.html'),
-      path.join(__dirname, 'public', 'index.html'),
-      path.join(__dirname, 'index.html')
+      path.join(__dirname, 'public', 'index.html')
     ],
     'index.html غير موجود'
   );
