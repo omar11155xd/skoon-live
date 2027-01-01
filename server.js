@@ -136,8 +136,31 @@ for (const dir of assetMountDirs) {
   }
 }
 
-// خدمة الملفات الثابتة للمجلدات الفرعية
-const rootStaticDirs = [
+// استدعاء تلقائي لكل المجلدات الفرعية في الجذر (ما عدا المجلدات الخلفية/النظامية)
+const ignoredRootDirs = new Set([
+  'node_modules',
+  '.git',
+  '.github',
+  'routes',
+  'middleware',
+  'controllers',
+  'models',
+  'config',
+  'scripts',
+  'docs'
+]);
+
+const discoveredRootDirs = fs
+  .readdirSync(__dirname, { withFileTypes: true })
+  .filter(
+    (entry) =>
+      entry.isDirectory() &&
+      !entry.name.startsWith('.') &&
+      !ignoredRootDirs.has(entry.name)
+  )
+  .map((entry) => entry.name);
+
+const preferredRootDirs = [
   'home-main',
   'live-games',
   'frame-shop',
@@ -151,7 +174,9 @@ const rootStaticDirs = [
   'js'
 ];
 
-for (const dir of rootStaticDirs) {
+const allRootDirs = [...new Set([...preferredRootDirs, ...discoveredRootDirs])];
+
+for (const dir of allRootDirs) {
   const fullDir = path.join(__dirname, dir);
   if (fs.existsSync(fullDir)) {
     app.use(`/${dir}`, express.static(fullDir));
@@ -165,14 +190,16 @@ if (fs.existsSync(publicDir)) {
 }
 app.use(express.static(__dirname, { index: false }));
 
-// احتياط للروابط النسبية داخل home-main لو كان index.html يطلب /css أو /assets من الجذر
-const homeMainDir = path.join(__dirname, 'home-main');
-if (fs.existsSync(homeMainDir)) {
-  app.use(express.static(homeMainDir, { index: false }));
+// احتياط للروابط النسبية داخل المجلدات الفرعية (بدون كسر '/')
+for (const dir of ['home-main', 'live-games', 'frame-shop', 'redeem']) {
+  const fullDir = path.join(__dirname, dir);
+  if (fs.existsSync(fullDir)) {
+    app.use(express.static(fullDir, { index: false }));
+  }
 }
 
 // بحث تكراري محدود (مع منع Path Traversal)
-function findFileRecursive(baseDir, targetName, depth = 0, maxDepth = 3) {
+function findFileRecursive(baseDir, targetName, depth = 0, maxDepth = 4) {
   if (depth > maxDepth || !fs.existsSync(baseDir)) return null;
 
   const entries = fs.readdirSync(baseDir, { withFileTypes: true });
@@ -190,30 +217,28 @@ function findFileRecursive(baseDir, targetName, depth = 0, maxDepth = 3) {
   return null;
 }
 
-function findAssetByName(rawName) {
+// fallback عام لأي ملف ثابت أو بيانات يُطلب من الجذر
+app.get(/^\/[^?#]+\.(html|json|js|css|png|jpe?g|webp|svg|ico|woff2?)$/i, (req, res, next) => {
+  const rawName = path.basename(req.path);
   const fileName = path.basename(rawName || '');
-  if (!fileName || fileName !== rawName) return null;
+  if (!fileName || fileName !== rawName) return next();
 
   const searchDirs = [
+    path.join(__dirname, 'live-games'),
     path.join(__dirname, 'assets'),
     path.join(__dirname, 'assets-site'),
     path.join(__dirname, 'home-main'),
     path.join(__dirname, 'public'),
-    path.join(__dirname, 'redeem')
+    path.join(__dirname, 'redeem'),
+    ...allRootDirs.map((d) => path.join(__dirname, d))
   ];
 
-  for (const dir of searchDirs) {
+  const uniqueSearchDirs = [...new Set(searchDirs)];
+  for (const dir of uniqueSearchDirs) {
     const found = findFileRecursive(dir, fileName);
-    if (found) return found;
-  }
-  return null;
-}
-
-app.get(/^\/.+\.(png|jpe?g|webp|svg|ico|woff2?)$/i, (req, res, next) => {
-  const fileName = path.basename(req.path);
-  const found = findAssetByName(fileName);
-  if (found) {
-    return res.sendFile(found);
+    if (found && fs.statSync(found).isFile()) {
+      return res.sendFile(found);
+    }
   }
   return next();
 });
