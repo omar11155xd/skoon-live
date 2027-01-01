@@ -14,6 +14,9 @@ const io = new Server(server, {
 
 const PORT = process.env.PORT || 3000;
 
+app.set('trust proxy', 1);
+app.set('io', io);
+
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 
@@ -39,23 +42,53 @@ tryMountRoute('/api/streamer', 'routes/streamerRoutes.js');
 tryMountRoute('/api/integrations', 'routes/integrationsRoutes.js');
 tryMountRoute('/overlay', 'routes/overlayRoutes.js');
 
-// تحويل مؤقت للمجلد ذي الخطأ الإملائي إلى الاسم الموحّد
-app.use('/desing-ur-frame', (req, res) => {
-  res.redirect(301, '/design-frame' + req.url);
-});
-
-// خدمة الملفات الثابتة: أولاً public/ ثم مجلدات الجذر الحالية
-const publicDir = path.join(__dirname, 'public');
-if (fs.existsSync(publicDir)) {
-  app.use(express.static(publicDir));
+// مساعد لاختيار أول ملف موجود
+function sendFirstExisting(res, candidates, notFoundMsg = 'الصفحة غير موجودة') {
+  const found = candidates.find((p) => fs.existsSync(p));
+  if (found) return res.sendFile(found);
+  return res.status(404).send(notFoundMsg);
 }
 
+// مسارات صفحات صريحة (تمنع 404 على الروابط المباشرة)
+app.get(['/redeem', '/redeem/', '/redeem.html'], (req, res) => {
+  return sendFirstExisting(res, [
+    path.join(__dirname, 'redeem', 'redeem.html'),
+    path.join(__dirname, 'public', 'redeem.html'),
+    path.join(__dirname, 'redeem.html')
+  ]);
+});
+
+app.get(['/login', '/login.html'], (req, res) => {
+  return sendFirstExisting(res, [
+    path.join(__dirname, 'public', 'login.html'),
+    path.join(__dirname, 'auth', 'login.html'),
+    path.join(__dirname, 'login.html')
+  ]);
+});
+
+app.get(['/admin', '/admin.html'], (req, res) => {
+  return sendFirstExisting(res, [
+    path.join(__dirname, 'public', 'admin.html'),
+    path.join(__dirname, 'admin.html')
+  ]);
+});
+
+// تحويل مؤقت لو فيه روابط قديمة تطلب /desing-ur-frame (بالغلط الإملائي)
+app.use('/desing-ur-frame', (req, res, next) => {
+  const actualDir = path.join(__dirname, 'desing-ur-frame');
+  if (fs.existsSync(actualDir)) {
+    return express.static(actualDir)(req, res, next);
+  }
+  return res.redirect(301, '/design-ur-frame' + req.url);
+});
+
+// خدمة الملفات الثابتة للمجلدات الفرعية
 const rootStaticDirs = [
   'home-main',
   'live-games',
   'frame-shop',
+  'design-ur-frame',
   'design-frame',
-  'desing-ur-frame',
   'profile',
   'redeem',
   'assets-site',
@@ -71,18 +104,30 @@ for (const dir of rootStaticDirs) {
   }
 }
 
+// خدمة public/ وملفات الجذر (مع تعطيل index التلقائي حتى نتحكم بـ '/' بدقة)
+const publicDir = path.join(__dirname, 'public');
+if (fs.existsSync(publicDir)) {
+  app.use(express.static(publicDir, { index: false }));
+}
+app.use(express.static(__dirname, { index: false }));
+
+// احتياط للروابط النسبية داخل home-main لو كان index.html يطلب /css أو /assets من الجذر
+const homeMainDir = path.join(__dirname, 'home-main');
+if (fs.existsSync(homeMainDir)) {
+  app.use(express.static(homeMainDir, { index: false }));
+}
+
 // الصفحة الرئيسية
 app.get('/', (req, res) => {
-  const candidates = [
-    path.join(__dirname, 'public', 'index.html'),
-    path.join(__dirname, 'index.html'),
-    path.join(__dirname, 'home-main', 'index.html')
-  ];
-  const found = candidates.find((p) => fs.existsSync(p));
-  if (found) {
-    return res.sendFile(found);
-  }
-  return res.status(404).send('index.html غير موجود');
+  return sendFirstExisting(
+    res,
+    [
+      path.join(__dirname, 'home-main', 'index.html'),
+      path.join(__dirname, 'public', 'index.html'),
+      path.join(__dirname, 'index.html')
+    ],
+    'index.html غير موجود'
+  );
 });
 
 // ربط Socket.IO للغرف المعزولة
