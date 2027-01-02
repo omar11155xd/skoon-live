@@ -76,7 +76,7 @@ app.get(['/challenge', '/challenge.html'], (req, res) => {
   ]);
 });
 
-app.get(['/frames', '/frames.html'], (req, res) => {
+app.get(['/frames', '/frames.html', '/frame-shop', '/frame-shop/'], (req, res) => {
   return sendFirstExisting(res, [
     path.join(__dirname, 'frame-shop', 'frames.html'),
     path.join(__dirname, 'frame-shop', 'index.html'),
@@ -101,6 +101,7 @@ app.get(
       path.join(__dirname, 'design-frame', 'index.html'),
       path.join(__dirname, 'design-frame', 'design-frame.html'),
       path.join(__dirname, 'desing-ur-frame', 'index.html'),
+      path.join(__dirname, 'frame-shop', 'custom-design.html'),
       path.join(__dirname, 'frame-shop', 'design-frame.html'),
       path.join(__dirname, 'public', 'design-frame.html'),
       path.join(__dirname, 'design-frame.html')
