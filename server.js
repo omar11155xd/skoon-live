@@ -87,20 +87,20 @@ app.get(['/frames', '/frames.html', '/frame-shop', '/frame-shop/'], (req, res) =
 
 app.get(
   [
-    '/design-ur-frame',
-    '/design-ur-frame/',
     '/design-frame',
     '/design-frame/',
-    '/desing-ur-frame',
-    '/desing-ur-frame/'
+    '/design-frame',
+    '/design-frame/',
+    '/desing-frame',
+    '/desing-frame/'
   ],
   (req, res) => {
     return sendFirstExisting(res, [
-      path.join(__dirname, 'design-ur-frame', 'index.html'),
-      path.join(__dirname, 'design-ur-frame', 'design-frame.html'),
       path.join(__dirname, 'design-frame', 'index.html'),
       path.join(__dirname, 'design-frame', 'design-frame.html'),
-      path.join(__dirname, 'desing-ur-frame', 'index.html'),
+      path.join(__dirname, 'design-frame', 'index.html'),
+      path.join(__dirname, 'design-frame', 'design-frame.html'),
+      path.join(__dirname, 'desing-frame', 'index.html'),
       path.join(__dirname, 'frame-shop', 'custom-design.html'),
       path.join(__dirname, 'frame-shop', 'design-frame.html'),
       path.join(__dirname, 'public', 'design-frame.html'),
@@ -140,12 +140,12 @@ app.get(['/admin', '/admin.html'], (req, res) => {
 });
 
 // تحويل مؤقت لو فيه روابط قديمة تطلب /desing-ur-frame (بالغلط الإملائي)
-app.use('/desing-ur-frame', (req, res, next) => {
-  const actualDir = path.join(__dirname, 'desing-ur-frame');
+app.use('/desing-frame', (req, res, next) => {
+  const actualDir = path.join(__dirname, 'desing-frame');
   if (fs.existsSync(actualDir)) {
     return express.static(actualDir)(req, res, next);
   }
-  return res.redirect(301, '/design-ur-frame' + req.url);
+  return res.redirect(301, '/design-frame' + req.url);
 });
 
 // ربط /assets بالمجلدات المحتملة (قبل static العام وقبل 404)
@@ -189,7 +189,7 @@ const preferredRootDirs = [
   'home-main',
   'live-games',
   'frame-shop',
-  'design-ur-frame',
+  'design-frame',
   'design-frame',
   'profile',
   'redeem',
