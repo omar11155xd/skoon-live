@@ -15,12 +15,12 @@
   var S = window.AGPSalla = {
     SALLA_CHECKOUT_ENABLED: true,
     plans: {
-      month: { productId: 707750297, price: '24.99', url: 'https://aymn.store/ar/payment/p707750297' },
-      two: { productId: 1354795972, price: '34.99', url: 'https://aymn.store/ar/payment/p1354795972' }
+      month: { productId: 707750297, price: '14.99', url: 'https://aymn.store/ar/payment/p707750297' },
+      two: { productId: 1354795972, price: '24.99', url: 'https://aymn.store/ar/payment/p1354795972' }
     },
     products: {
       // صفحة المنتج (يشوف التفاصيل والصورة ويطلب من هناك) — مو دفع مباشر
-      frame: { productId: 2132420767, price: '14.95', url: 'https://aymn.store/ar/%D8%A7%D8%B7%D9%84%D8%A8-%D8%AA%D8%B5%D9%85%D9%8A%D9%85%D9%83-%D8%A7%D9%84%D8%AE%D8%A7%D8%B5/p2132420767' }
+      frame: { productId: 2132420767, price: '14.95', url: 'https://salla.sa/bonealerts' }
     }
   };
 
