@@ -11,20 +11,20 @@ const FL_REGEX = /^FL-\d{5,15}$/i;
 const DEFAULT_SETTINGS = {
   brandName: 'سكون لايف',
   siteOrigin: '',
-  frameUrl: '/design-ur-frame/',
+  frameUrl: '/design-frame/',
   telegramUrl: 'https://t.me/',
-  supportUrl: '/support.html',
+  supportUrl: 'https://creators.sa/keyo27',
   termsUrl: '/terms.html',
   refundUrl: '/refund-policy.html',
   privacyUrl: '/privacy-policy.html',
   dataDeletionUrl: '/data-deletion.html',
   suggestUrl: '/suggest-ideas.html',
-  tiktokHandle: '@skoonlive',
-  tiktokUrl: 'https://www.tiktok.com/@skoonlive',
-  whatsappDisplay: '0500000000',
-  whatsappPhone: '966500000000',
-  email: 'support@skoon.live',
-  freelanceDoc: 'FL-000000000'
+  tiktokHandle: '@skoon.live',
+  tiktokUrl: 'https://www.tiktok.com/@skoon.live',
+  whatsappDisplay: '0598908166',
+  whatsappPhone: '966598908166',
+  email: 'skoon.live@gmail.com',
+  freelanceDoc: 'FL-775437223'
 };
 
 function readSettings() {
