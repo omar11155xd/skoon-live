@@ -86,18 +86,9 @@ app.get(['/frames', '/frames.html', '/frame-shop', '/frame-shop/'], (req, res) =
 });
 
 app.get(
-  [
-    '/design-frame',
-    '/design-frame/',
-    '/design-frame',
-    '/design-frame/',
-    '/desing-frame',
-    '/desing-frame/'
-  ],
+  ['/design-frame', '/design-frame/', '/desing-frame', '/desing-frame/'],
   (req, res) => {
     return sendFirstExisting(res, [
-      path.join(__dirname, 'design-frame', 'index.html'),
-      path.join(__dirname, 'design-frame', 'design-frame.html'),
       path.join(__dirname, 'design-frame', 'index.html'),
       path.join(__dirname, 'design-frame', 'design-frame.html'),
       path.join(__dirname, 'desing-frame', 'index.html'),
@@ -139,13 +130,16 @@ app.get(['/admin', '/admin.html'], (req, res) => {
   ]);
 });
 
-// تحويل مؤقت لو فيه روابط قديمة تطلب /desing-ur-frame (بالغلط الإملائي)
-app.use('/desing-frame', (req, res, next) => {
-  const actualDir = path.join(__dirname, 'desing-frame');
-  if (fs.existsSync(actualDir)) {
-    return express.static(actualDir)(req, res, next);
-  }
-  return res.redirect(301, '/design-frame' + req.url);
+app.get(['/creator-agreement', '/creator-agreement.html', '/suggest-ideas.html'], (req, res) => {
+  return sendFirstExisting(res, [
+    path.join(__dirname, 'public', 'creator-agreement.html'),
+    path.join(__dirname, 'creator-agreement.html')
+  ]);
+});
+
+// تحويل روابط قديمة فيها خطأ إملائي إلى المسار الموحد
+app.use(['/desing-frame', '/desing-ur-frame'], (req, res) => {
+  return res.redirect(301, '/design-frame/');
 });
 
 // ربط /assets بالمجلدات المحتملة (قبل static العام وقبل 404)
@@ -172,7 +166,8 @@ const ignoredRootDirs = new Set([
   'models',
   'config',
   'scripts',
-  'docs'
+  'docs',
+  'database'
 ]);
 
 const discoveredRootDirs = fs
@@ -189,7 +184,6 @@ const preferredRootDirs = [
   'home-main',
   'live-games',
   'frame-shop',
-  'design-frame',
   'design-frame',
   'profile',
   'redeem',
@@ -216,7 +210,7 @@ if (fs.existsSync(publicDir)) {
 app.use(express.static(__dirname, { index: false }));
 
 // احتياط للروابط النسبية داخل المجلدات الفرعية (بدون كسر '/')
-for (const dir of ['home-main', 'live-games', 'frame-shop', 'redeem', 'design-ur-frame', 'design-frame']) {
+for (const dir of ['home-main', 'live-games', 'frame-shop', 'redeem', 'design-frame']) {
   const fullDir = path.join(__dirname, dir);
   if (fs.existsSync(fullDir)) {
     app.use(express.static(fullDir, { index: false }));
