@@ -53,29 +53,45 @@ function tableExists(name) {
   }
 }
 
-// 1. إحصائيات سريعة للوحة الإدارة
+function ensureCodesTable() {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS redeem_codes (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      code TEXT NOT NULL UNIQUE,
+      reward_type TEXT NOT NULL DEFAULT 'subscription',
+      reward_value TEXT NOT NULL DEFAULT '30_days',
+      max_uses INTEGER NOT NULL DEFAULT 1,
+      used_count INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_by INTEGER,
+      created_at TEXT DEFAULT (datetime('now'))
+    )
+  `);
+}
+
+// 1. إحصائيات لوحة الإدارة (مطابقة لـ admin.html)
 router.get('/stats', (req, res) => {
   try {
     const totalUsers = safeCount('SELECT COUNT(*) AS cnt FROM users');
-    const activeUsers = safeCount('SELECT COUNT(*) AS cnt FROM users WHERE is_active = 1');
-    const adminsCount = safeCount("SELECT COUNT(*) AS cnt FROM users WHERE role = 'admin'");
-    const activeSubscriptions = tableExists('subscriptions')
-      ? safeCount(
-          "SELECT COUNT(*) AS cnt FROM subscriptions WHERE status = 'active' AND (expires_at IS NULL OR datetime(expires_at) > datetime('now'))"
-        )
-      : 0;
-    const unusedCodes = tableExists('redeem_codes')
-      ? safeCount('SELECT COUNT(*) AS cnt FROM redeem_codes WHERE is_used = 0')
-      : 0;
+
+    let activeCodes = 0;
+    let usedCodes = 0;
+
+    if (tableExists('redeem_codes')) {
+      activeCodes = safeCount(
+        'SELECT COUNT(*) AS cnt FROM redeem_codes WHERE is_active = 1 AND used_count < max_uses'
+      );
+      usedCodes = safeCount(
+        'SELECT COALESCE(SUM(used_count), 0) AS cnt FROM redeem_codes'
+      );
+    }
 
     return res.json({
       success: true,
       stats: {
         totalUsers,
-        activeUsers,
-        adminsCount,
-        activeSubscriptions,
-        unusedCodes
+        activeCodes,
+        usedCodes
       }
     });
   } catch (err) {
@@ -83,34 +99,18 @@ router.get('/stats', (req, res) => {
   }
 });
 
-// 2. عرض المستخدمين (مع بحث اختياري)
+// 2. عرض آخر المستخدمين
 router.get('/users', (req, res) => {
   try {
-    const q = String(req.query.q || '').trim().toLowerCase();
     const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
-
-    let rows;
-    if (q) {
-      const like = `%${q}%`;
-      rows = db
-        .prepare(`
-          SELECT id, username, email, role, is_active, created_at
-          FROM users
-          WHERE lower(username) LIKE ? OR lower(COALESCE(email, '')) LIKE ?
-          ORDER BY id DESC
-          LIMIT ?
-        `)
-        .all(like, like, limit);
-    } else {
-      rows = db
-        .prepare(`
-          SELECT id, username, email, role, is_active, created_at
-          FROM users
-          ORDER BY id DESC
-          LIMIT ?
-        `)
-        .all(limit);
-    }
+    const rows = db
+      .prepare(`
+        SELECT id, username, email, role, is_active, created_at
+        FROM users
+        ORDER BY id DESC
+        LIMIT ?
+      `)
+      .all(limit);
 
     return res.json({ success: true, users: rows });
   } catch (err) {
@@ -118,128 +118,121 @@ router.get('/users', (req, res) => {
   }
 });
 
-// 3. تعديل الدور أو حالة التفعيل لمستخدم
-router.patch('/users/:id', (req, res) => {
-  try {
-    const userId = Number(req.params.id);
-    if (!Number.isInteger(userId) || userId <= 0) {
-      return res.status(400).json({ success: false, message: 'معرّف مستخدم غير صالح' });
-    }
-
-    const existing = db.prepare('SELECT id, role, is_active FROM users WHERE id = ?').get(userId);
-    if (!existing) {
-      return res.status(404).json({ success: false, message: 'المستخدم غير موجود' });
-    }
-
-    const { role, is_active } = req.body || {};
-    const nextRole = role === 'admin' || role === 'streamer' ? role : existing.role;
-    const nextActive =
-      typeof is_active === 'boolean'
-        ? is_active ? 1 : 0
-        : is_active === 0 || is_active === 1
-          ? is_active
-          : existing.is_active;
-
-    // منع الأدمن من تعطيل نفسه أو سحب صلاحيته بالغلط
-    if (userId === req.user.id && (nextActive === 0 || nextRole !== 'admin')) {
-      return res.status(400).json({
-        success: false,
-        message: 'لا يمكنك تعطيل حسابك الحالي أو إزالة صلاحية الأدمن عنه'
-      });
-    }
-
-    db.prepare('UPDATE users SET role = ?, is_active = ? WHERE id = ?').run(nextRole, nextActive, userId);
-
-    return res.json({
-      success: true,
-      user: { id: userId, role: nextRole, is_active: nextActive }
-    });
-  } catch (err) {
-    return res.status(500).json({ success: false, message: 'تعذر تحديث المستخدم' });
-  }
-});
-
-// 4. تفعيل أو تمديد اشتراك مستخدم (بالأيام)
-router.post('/users/:id/subscription', (req, res) => {
-  try {
-    if (!tableExists('subscriptions')) {
-      return res.status(501).json({ success: false, message: 'جدول الاشتراكات غير مهيأ بعد' });
-    }
-
-    const userId = Number(req.params.id);
-    const days = Number(req.body?.days);
-    if (!Number.isInteger(userId) || userId <= 0 || !Number.isFinite(days) || days <= 0 || days > 3650) {
-      return res.status(400).json({ success: false, message: 'بيانات الاشتراك غير صالحة' });
-    }
-
-    const user = db.prepare('SELECT id FROM users WHERE id = ?').get(userId);
-    if (!user) {
-      return res.status(404).json({ success: false, message: 'المستخدم غير موجود' });
-    }
-
-    const current = db
-      .prepare(`
-        SELECT id, expires_at FROM subscriptions
-        WHERE user_id = ? AND status = 'active'
-        ORDER BY id DESC LIMIT 1
-      `)
-      .get(userId);
-
-    const nowMs = Date.now();
-    const currentExpMs = current?.expires_at ? Date.parse(current.expires_at) : 0;
-    const baseMs = currentExpMs > nowMs ? currentExpMs : nowMs;
-    const nextExpiresAt = new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString();
-
-    if (current) {
-      db.prepare('UPDATE subscriptions SET expires_at = ?, status = ? WHERE id = ?')
-        .run(nextExpiresAt, 'active', current.id);
-    } else {
-      db.prepare('INSERT INTO subscriptions (user_id, status, expires_at) VALUES (?, ?, ?)')
-        .run(userId, 'active', nextExpiresAt);
-    }
-
-    return res.json({
-      success: true,
-      subscription: { user_id: userId, status: 'active', expires_at: nextExpiresAt }
-    });
-  } catch (err) {
-    return res.status(500).json({ success: false, message: 'تعذر تحديث الاشتراك' });
-  }
-});
-
-// 5. توليد أكواد استرداد جماعية
-router.post('/redeem-codes', (req, res) => {
+// 3. عرض الأكواد
+router.get('/codes', (req, res) => {
   try {
     if (!tableExists('redeem_codes')) {
-      return res.status(501).json({ success: false, message: 'جدول الأكواد غير مهيأ بعد' });
+      return res.json({ success: true, codes: [] });
     }
 
-    const count = Math.min(Math.max(Number(req.body?.count) || 1, 1), 100);
-    const days = Math.min(Math.max(Number(req.body?.days) || 30, 1), 3650);
-    const prefix = String(req.body?.prefix || 'SKOON')
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, '')
-      .slice(0, 8) || 'SKOON';
+    const codes = db
+      .prepare(`
+        SELECT id, code, reward_type, reward_value, max_uses, used_count, is_active, created_at
+        FROM redeem_codes
+        ORDER BY id DESC
+        LIMIT 200
+      `)
+      .all();
 
-    const insert = db.prepare(`
-      INSERT INTO redeem_codes (code, duration_days, is_used, created_by)
-      VALUES (?, ?, 0, ?)
-    `);
-
-    const generated = [];
-    const tx = db.transaction(() => {
-      for (let i = 0; i < count; i++) {
-        const part = crypto.randomBytes(4).toString('hex').toUpperCase();
-        const code = `${prefix}-${part}`;
-        insert.run(code, days, req.user.id);
-        generated.push(code);
-      }
-    });
-    tx();
-
-    return res.status(201).json({ success: true, days, codes: generated });
+    return res.json({ success: true, codes });
   } catch (err) {
-    return res.status(500).json({ success: false, message: 'تعذر إنشاء الأكواد' });
+    return res.status(500).json({ success: false, message: 'تعذر جلب الأكواد' });
+  }
+});
+
+// 4. إنشاء كود جديد (مخصص أو تلقائي)
+router.post('/codes', (req, res) => {
+  try {
+    ensureCodesTable();
+
+    const { customCode, reward_type, reward_value, max_uses } = req.body || {};
+    const cleanRewardType = ['subscription', 'frame', 'coins'].includes(reward_type)
+      ? reward_type
+      : 'subscription';
+    const cleanRewardValue = String(reward_value || '30_days').trim() || '30_days';
+    const cleanMaxUses = Math.min(Math.max(Number(max_uses) || 1, 1), 100000);
+
+    let code = String(customCode || '')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '');
+
+    if (!code) {
+      code = `SKOON-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
+    }
+
+    const existing = db.prepare('SELECT id FROM redeem_codes WHERE code = ? LIMIT 1').get(code);
+    if (existing) {
+      return res.status(409).json({ success: false, message: 'هذا الكود موجود مسبقاً' });
+    }
+
+    const info = db
+      .prepare(`
+        INSERT INTO redeem_codes (code, reward_type, reward_value, max_uses, used_count, is_active, created_by)
+        VALUES (?, ?, ?, ?, 0, 1, ?)
+      `)
+      .run(code, cleanRewardType, cleanRewardValue, cleanMaxUses, req.user.id);
+
+    const created = db
+      .prepare(`
+        SELECT id, code, reward_type, reward_value, max_uses, used_count, is_active, created_at
+        FROM redeem_codes
+        WHERE id = ?
+      `)
+      .get(info.lastInsertRowid);
+
+    return res.status(201).json({ success: true, code: created });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'تعذر إنشاء الكود' });
+  }
+});
+
+// 5. تفعيل أو تعطيل كود
+router.patch('/codes/:id/toggle', (req, res) => {
+  try {
+    if (!tableExists('redeem_codes')) {
+      return res.status(404).json({ success: false, message: 'جدول الأكواد غير موجود' });
+    }
+
+    const codeId = Number(req.params.id);
+    if (!Number.isInteger(codeId) || codeId <= 0) {
+      return res.status(400).json({ success: false, message: 'معرّف كود غير صالح' });
+    }
+
+    const row = db.prepare('SELECT id, is_active FROM redeem_codes WHERE id = ?').get(codeId);
+    if (!row) {
+      return res.status(404).json({ success: false, message: 'الكود غير موجود' });
+    }
+
+    const nextActive = row.is_active ? 0 : 1;
+    db.prepare('UPDATE redeem_codes SET is_active = ? WHERE id = ?').run(nextActive, codeId);
+
+    return res.json({ success: true, id: codeId, is_active: nextActive });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'تعذر تحديث حالة الكود' });
+  }
+});
+
+// 6. حذف كود
+router.delete('/codes/:id', (req, res) => {
+  try {
+    if (!tableExists('redeem_codes')) {
+      return res.status(404).json({ success: false, message: 'جدول الأكواد غير موجود' });
+    }
+
+    const codeId = Number(req.params.id);
+    if (!Number.isInteger(codeId) || codeId <= 0) {
+      return res.status(400).json({ success: false, message: 'معرّف كود غير صالح' });
+    }
+
+    const result = db.prepare('DELETE FROM redeem_codes WHERE id = ?').run(codeId);
+    if (!result.changes) {
+      return res.status(404).json({ success: false, message: 'الكود غير موجود' });
+    }
+
+    return res.json({ success: true, deletedId: codeId });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: 'تعذر حذف الكود' });
   }
 });
 
